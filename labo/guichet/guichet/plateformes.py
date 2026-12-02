@@ -54,7 +54,10 @@ def _executer(cmd: list[str], env: dict, timeout: float, entree: str | None = No
 def environnement(maison: Path) -> dict:
     """Environnement minimal des appels : HOME du guichet (où sont ~/.kaggle et les identifiants Google), PATH sûr.
     Rien n'est hérité de l'appelant."""
-    return {"HOME": str(maison), "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
+    env = {"HOME": str(maison), "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
+    if Path("/etc/ssl/cert.pem").is_file():
+        env["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
+    return env
 
 
 # --------------------------------------------------------------------------------------------------------- Kaggle
@@ -141,7 +144,7 @@ class Kaggle:
 # morceaux de 50 Mo, suivi par un journal sur la machine). Le code est repris ici et non importé : un module du dépôt,
 # modifiable par l'agent, ne doit jamais s'exécuter avec les identifiants du guichet.
 
-MORCEAU = 50 * 1024 * 1024
+MORCEAU = 8 * 1024 * 1024
 
 
 def lire_journal_colab(texte: str, ident: str) -> Releve:
@@ -182,7 +185,7 @@ class Colab:
                 morceaux = self._envoyer(session, archive, "/content/calcul.tar", Path(tmp))
             self._demarrer(session, ident, morceaux, carte.point_entree)
         except subprocess.TimeoutExpired:
-            raise LancementIncertain("colab : délai dépassé pendant l'envoi ou le démarrage") from None
+            raise LancementIncertain("colab : délai dépassé pendant le démarrage du calcul") from None
         except (RuntimeError, CliIntrouvable, OSError) as e:
             self.liberer(session)
             raise LancementRefuse(str(e)) from None
@@ -195,7 +198,10 @@ class Colab:
             while bloc := f.read(MORCEAU):
                 p = tmp / f"m{k:03d}"
                 p.write_bytes(bloc)
-                r = self._c("upload", "-s", session, str(p), f"{distant}.{k:03d}", timeout=900)
+                try:
+                    r = self._c("upload", "-s", session, str(p), f"{distant}.{k:03d}", timeout=900)
+                except subprocess.TimeoutExpired:
+                    raise RuntimeError(f"délai dépassé à l'envoi du morceau {k}") from None
                 if "Uploaded" not in r.stdout + r.stderr:
                     raise RuntimeError(f"envoi du morceau {k} refusé : {(r.stdout + r.stderr).strip()[:200]}")
                 morceaux.append(f"{distant}.{k:03d}")
@@ -207,7 +213,7 @@ class Colab:
         code = "\n".join([
             "import subprocess, os, time",
             "J = '/content/guichet.log'",
-            "open(J, 'w').close()",
+            "open(J, 'w').write(time.strftime('%H:%M:%S ') + 'pret\\n')",
             "def j(m): open(J, 'a').write(time.strftime('%H:%M:%S ') + m + '\\n')",
             "def run(nom, cmd):",
             "    r = subprocess.run(cmd + f' > /content/{nom}.log 2>&1', shell=True,",
@@ -223,12 +229,51 @@ class Colab:
             " $(test -f /content/calcul.log && echo calcul.log)') and ok",
             f"j(f'FIN {ident} ok={{ok}}')",
         ])
-        # Une cellule longue rend « Timeout waiting for reply » au client alors qu'elle continue : on la lance en
-        # arrière-plan et on suit le journal sur la machine (porky/colab.py).
-        p = subprocess.Popen([self.cli, "--auth=adc", "exec", "-s", session], stdin=subprocess.PIPE,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True, env=self.env)
+        # Toute la chaîne DOIT tourner dans UNE cellule Jupyter bloquante (un noyau laissé inactif est repris par Colab
+        # au bout de ~15 min : porky/colab.py). Côté Mac, `start_new_session=True` détache `colab exec --timeout 0` du
+        # PTY de `sudo` pour qu'il survive à la sortie de `soumettre`, et on attend la création effective de guichet.log.
+        import time as _t
+        err_f = tempfile.NamedTemporaryFile("w+", prefix="colab-exec-", suffix=".log", delete=False)
+        err_chemin = Path(err_f.name)
+        try:
+            p = subprocess.Popen(
+                [self.cli, "--auth=adc", "exec", "-s", session, "--timeout", "0"],
+                stdin=subprocess.PIPE,
+                stdout=err_f,
+                stderr=subprocess.STDOUT,
+                text=True,
+                env=self.env,
+                start_new_session=True,
+            )
+        except OSError as e:
+            err_f.close()
+            err_chemin.unlink(missing_ok=True)
+            raise CliIntrouvable(f"{self.cli} : {e.strerror or e}") from None
+        err_f.close()
+        assert p.stdin is not None
         p.stdin.write(code)
         p.stdin.close()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "guichet.log"
+            for _ in range(90):
+                r = self._c("download", "-s", session, "/content/guichet.log", str(dest), timeout=60)
+                if "Downloaded" in (r.stdout + r.stderr) and dest.exists():
+                    err_chemin.unlink(missing_ok=True)
+                    return
+                if p.poll() is not None:
+                    r2 = self._c("download", "-s", session, "/content/guichet.log", str(dest), timeout=60)
+                    if "Downloaded" in (r2.stdout + r2.stderr) and dest.exists():
+                        err_chemin.unlink(missing_ok=True)
+                        return
+                    trace = err_chemin.read_text(errors="replace").strip()[-400:] if err_chemin.exists() else ""
+                    err_chemin.unlink(missing_ok=True)
+                    raise RuntimeError(f"colab exec (code {p.returncode}) : {trace}")
+                _t.sleep(2)
+        p.terminate()
+        trace = err_chemin.read_text(errors="replace").strip()[-400:] if err_chemin.exists() else "délai dépassé"
+        err_chemin.unlink(missing_ok=True)
+        raise RuntimeError(f"colab exec (amorce) : {trace}")
 
     def etat(self, slug: str, version: str | None) -> Releve:
         try:
@@ -245,7 +290,7 @@ class Colab:
                 r = self._c("download", "-s", slug, "/content/guichet.log", str(dest), timeout=300)
             except (subprocess.TimeoutExpired, CliIntrouvable) as e:
                 return Releve(Distant.INCONNU, f"colab download : {e}")
-            if "Downloaded" not in r.stdout or not dest.exists():
+            if "Downloaded" not in (r.stdout + r.stderr) or not dest.exists():
                 return Releve(Distant.INCONNU, "journal de la machine illisible")
             return lire_journal_colab(dest.read_text(errors="replace"), version or "")
 
@@ -254,7 +299,7 @@ class Colab:
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "sortie.tar"
             r = self._c("download", "-s", slug, "/content/sortie.tar", str(archive), timeout=3600)
-            if "Downloaded" not in r.stdout or not archive.exists():
+            if "Downloaded" not in (r.stdout + r.stderr) or not archive.exists():
                 raise RuntimeError(f"colab download de la sortie : {(r.stdout + r.stderr).strip()[:300]}")
             with tarfile.open(archive) as t:
                 t.extractall(destination, filter="data")
