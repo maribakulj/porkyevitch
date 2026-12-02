@@ -22,9 +22,10 @@ ni lire les identifiants. Python 3.11 ou plus, bibliothèque standard seule.
   rapatriée, non vides. Sinon la course est `ECHOUEE_ARTEFACTS`.
 - **Un rapatriement raté n'est pas un calcul raté.** `reconcilier` retente le téléchargement, jamais le calcul.
 - **Une relance identique après échec se motive** (`--motif`) : un même code redonne en général le même échec.
-- **Durée et budget.** Une durée estimée au-delà de 3 h doit avoir été mesurée par un essai chronométré réussi
-  (une estimation jamais mesurée finit en noyau coupé à 12 h, sans sortie). Une course GPU de plus de 3 h attend ton accord. Le guichet tient un budget GPU sur 7 jours
-  glissants et un nombre maximal de courses GPU simultanées.
+- **Durée et budget.** Une durée estimée au-delà de `duree_a_mesurer_h` doit avoir été mesurée par un essai
+  chronométré réussi (une estimation jamais mesurée finit en noyau coupé à 12 h, sans sortie). Une course GPU de plus de
+  `seuil_accord_gpu_h` attend ton accord. Le guichet tient un budget GPU sur 7 jours glissants et un nombre maximal de
+  courses GPU simultanées. Les valeurs sont dans la configuration (`config.exemple.toml`).
 - **Une course GPU nomme sa carte de recherche** (`carte_recherche` dans la carte de calcul). Sans elle, ou si son
   bloc ` ```toml recherche ` est incomplet, refus. Le guichet **recalcule** la puissance à partir des nombres de la carte
   (il ne croit pas un verdict écrit) : une course qui ne peut pas conclure, exploratoire, ou dont la prémisse n'est pas

@@ -86,7 +86,7 @@ sudo -u labo guichet-agent bilan --depuis AAAA-MM-JJ   # durée vue de chaque co
 | la file tarde, lancer ailleurs | refus : déjà actif | `demander-bascule R-… --vers colab --motif "…"` (accord humain depuis Kaggle) |
 | refaire un calcul réussi (« contrôle croisé ») | refus : déjà fait, voici la sortie | relire la sortie ; sinon `--replication MOTIF` (accord humain) |
 | relancer à l'identique après un échec | refus sans motif | corriger le code (calcul nouveau), ou `--motif` si la cause est extérieure |
-| durée estimée > 3 h | refus : à mesurer | un essai chronométré d'abord, nommé dans `duree_mesuree_par` |
+| durée estimée > `duree_a_mesurer_h` | refus : à mesurer | un essai chronométré d'abord, nommé dans `duree_mesuree_par` |
 | course GPU > 1 h sans essai du même code | refus | essai court (mêmes code et entrées, autres `[parametres]`), nommé dans `essai_par` |
 | point d'entrée qui ne se lit pas comme du Python | refus avant le départ | corriger, puis l'essai local |
 | lancer une course GPU sans carte de recherche | refus | écrire la carte, la nommer dans `carte_recherche` |

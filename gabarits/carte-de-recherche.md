@@ -33,7 +33,7 @@ Existe-t-il une vérification directe du résultat qui rendrait ce calcul, ou un
 
 ## 6. Coût et artefacts
 
-- Durée : … (mesurée par <course> si > 3 h) ; plateforme : … ; GPU : oui / non
+- Durée : … (mesurée par <course> si > `duree_a_mesurer_h`) ; plateforme : … ; GPU : oui / non
 - Artefacts dont la suite aura besoin (ils vont dans `artefacts_attendus`) : …
 
 ## Bloc lu par le guichet

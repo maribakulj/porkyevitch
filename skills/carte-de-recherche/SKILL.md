@@ -30,7 +30,7 @@ le code et la préinscription détaillée, en quelques lignes par question. Le g
    exemple, une tête apprise à une résolution et testée à une autre ne mesure pas l'effet de la résolution.
 5. **Existe-t-il un contrôle direct du résultat ?** Si oui, vérifier le résultat plutôt que le processus. Des jours
    de preuve d'isolement d'un environnement ne valent pas un cosinus ≥ 0,999 sur des sorties de référence.
-6. **Coût et artefacts.** Durée (mesurée par un essai chronométré au-delà de 3 h), et tout ce dont la suite aura
+6. **Coût et artefacts.** Durée (mesurée par un essai chronométré au-delà du seuil `duree_a_mesurer_h` du guichet), et tout ce dont la suite aura
    besoin, **modèles compris**. Une étude qui ne sauvegarde pas ses états se refait entièrement.
 
 ## Lire un résultat
