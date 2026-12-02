@@ -159,6 +159,55 @@ class AdaptateurColab(unittest.TestCase):
         finally:
             b.fermer()
 
+    def _course_jeton(self, b, jeton_fichier):
+        b.g.plateformes["colab"] = Colab(ecrire_cli(b.maison, "colab", FAUX_COLAB), b.maison, jeton_fichier)
+        code = ("import os, json\n"
+                "json.dump({'jeton': os.environ.get('HF_TOKEN')}, open(os.environ['GUICHET_SORTIE'] + '/recu.json', 'w'))\n")
+        r = b.g.soumettre(b.carte(code=code, artefacts=("recu.json",)), "colab")
+        for _ in range(100):
+            b.g.reconcilier()
+            if r.course is None or b.course(r.course)["etat"] not in ("EN_FILE", "EN_COURS"):
+                break
+            time.sleep(0.1)
+        return r
+
+    def test_jeton_hf_passe_au_calcul(self):
+        b = Banc()
+        try:
+            f = b.maison / "jeton-hf"
+            f.write_text("hf_" + "a1B2" * 9 + "\n")
+            r = self._course_jeton(b, str(f))
+            course = b.course(r.course)
+            self.assertEqual(course["etat"], "REUSSIE", course["detail"])
+            self.assertEqual(json.loads((Path(course["sortie"]) / "recu.json").read_text())["jeton"], "hf_" + "a1B2" * 9)
+        finally:
+            b.fermer()
+
+    def test_sans_jeton_rien_n_est_passe(self):
+        b = Banc()
+        try:
+            os.environ["HF_TOKEN"] = "hf_fuitedelappelant0000000"  # une variable de l'appelant ne doit pas passer
+            try:
+                r = self._course_jeton(b, "")
+            finally:
+                del os.environ["HF_TOKEN"]
+            course = b.course(r.course)
+            self.assertEqual(course["etat"], "REUSSIE", course["detail"])
+            self.assertIsNone(json.loads((Path(course["sortie"]) / "recu.json").read_text())["jeton"])
+        finally:
+            b.fermer()
+
+    def test_jeton_illisible_refuse_le_lancement(self):
+        b = Banc()
+        try:
+            f = b.maison / "jeton-hf"
+            f.write_text("pas un jeton'); import os; os.system('x')#")
+            r = self._course_jeton(b, str(f))
+            self.assertEqual(r.code, "REFUS", r.message)
+            self.assertIn("jeton", r.message)
+        finally:
+            b.fermer()
+
     def test_echec_du_calcul_rapporte_et_journal_rapatrie(self):
         b = Banc()
         try:

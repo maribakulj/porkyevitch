@@ -161,11 +161,22 @@ class Colab:
     nom = "colab"
     peut_annuler = True
 
-    def __init__(self, cli: str, maison: Path):
+    def __init__(self, cli: str, maison: Path, jeton_hf: str = ""):
         self.cli, self.env = cli, environnement(maison)
+        self.jeton_hf = jeton_hf   # chemin du fichier de jeton (lecture seule), lu à chaque lancement
 
     def _c(self, *args: str, entree: str | None = None, timeout: float = 600) -> subprocess.CompletedProcess:
         return _executer([self.cli, "--auth=adc", *args], self.env, timeout=timeout, entree=entree)
+
+    def _env_calcul(self) -> str:
+        """Variables passées au calcul, en code Python : la sortie, et le jeton Hugging Face s'il est configuré."""
+        env = "dict(os.environ, GUICHET_SORTIE='/content/sortie')"
+        if not self.jeton_hf:
+            return env
+        jeton = Path(self.jeton_hf).read_text().strip()
+        if not re.fullmatch(r"hf_[A-Za-z0-9]{20,}", jeton):
+            raise RuntimeError("jeton Hugging Face illisible (fichier jeton_hf_lecture)")
+        return env[:-1] + f", HF_TOKEN='{jeton}')"
 
     def lancer(self, instantane: Path, carte, ident: str) -> tuple[str, str]:
         session = ident.lower()
@@ -210,6 +221,7 @@ class Colab:
         return morceaux
 
     def _demarrer(self, session: str, ident: str, morceaux: list[str], point_entree: str) -> None:
+        env_calcul = self._env_calcul()
         code = "\n".join([
             "import subprocess, os, time",
             "J = '/content/guichet.log'",
@@ -217,7 +229,7 @@ class Colab:
             "def j(m): open(J, 'a').write(time.strftime('%H:%M:%S ') + m + '\\n')",
             "def run(nom, cmd):",
             "    r = subprocess.run(cmd + f' > /content/{nom}.log 2>&1', shell=True,",
-            "                       env=dict(os.environ, GUICHET_SORTIE='/content/sortie'))",
+            f"                       env={env_calcul})",
             "    j(f'sortie {r.returncode} ({nom})')",
             "    return r.returncode == 0",
             f"ok = run('assemblage', 'cat {' '.join(morceaux)} > /content/calcul.tar && rm {' '.join(morceaux)}"

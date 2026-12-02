@@ -14,6 +14,10 @@ sorties = "/chemin/vers/guichet-sorties"
 kaggle_cli = "/chemin/du/compte-guichet/.venv-guichet/bin/kaggle"
 colab_cli = "/chemin/du/compte-guichet/.local/bin/colab"
 
+# Données des calculs sur un dépôt Hugging Face privé (facultatif) : fichier, lisible du seul compte du guichet, d'un
+# jeton en LECTURE SEULE limité à ces dépôts ; Colab le reçoit dans HF_TOKEN. Le code du calcul peut le lire.
+# jeton_hf_lecture = "/chemin/du/compte-guichet/guichet/jeton-hf-lecture"
+
 # Sprint de construction (facultatif) : jusqu'à sprint_fin incluse, une carte de recherche qui nomme l'un de ces
 # chantiers (« chantier = "…" ») passe sans puissance ni accord ; toute autre course, GPU ou CPU, attend ton accord.
 # chantiers = ["tete-objets", "donnees-icarus"]

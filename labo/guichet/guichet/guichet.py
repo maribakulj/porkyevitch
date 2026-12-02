@@ -52,6 +52,10 @@ class Config:
     sorties: str = ""
     kaggle_cli: str = "kaggle"
     colab_cli: str = ""
+    # Fichier (lisible du seul compte du guichet) d'un jeton Hugging Face en LECTURE SEULE, limité aux dépôts de
+    # données des calculs : passé aux calculs Colab dans HF_TOKEN. Le code du calcul peut le lire : ne jamais y mettre
+    # un jeton qui écrit.
+    jeton_hf_lecture: str = ""
     chantiers: list[str] = field(default_factory=list)  # sprint de construction : chantiers retenus par l'humain
     sprint_fin: str = ""
     disque_libre_min_go: float = 3.0  # sous ce seuil d'espace libre, le rapatriement attend (rien n'est perdu)  # AAAA-MM-JJ inclus ; le sprint est inactif sans chantiers, sans date ou après elle

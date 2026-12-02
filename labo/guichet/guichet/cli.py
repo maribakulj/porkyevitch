@@ -47,7 +47,7 @@ def construire(racine: Path | None = None) -> Guichet:
     plateformes = {"kaggle": Kaggle(config.kaggle_cli, m)}
     colab_cli = config.colab_cli or str(m / ".local/bin/colab")
     if Path(colab_cli).exists():
-        plateformes["colab"] = Colab(colab_cli, m)
+        plateformes["colab"] = Colab(colab_cli, m, config.jeton_hf_lecture)
     return Guichet(racine, config, plateformes, maison_protegee=m)
 
 
